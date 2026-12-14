@@ -475,6 +475,7 @@ class MetSim:
         center: Optional[torch.Tensor] = None,
         max_distance_to_center: Optional[int] = None,
         compile: bool = False,
+        avoid_null_step: bool = True,
         jump_stride: int = 1,
     ) -> None:
         """Initialze stepper and store options.
@@ -522,6 +523,7 @@ class MetSim:
             center=center,
             max_distance_to_center=max_distance_to_center,
             compile=compile,
+            avoid_null_step=avoid_null_step
         )
         self.jump_stride = jump_stride
 
