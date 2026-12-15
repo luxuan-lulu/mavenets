@@ -365,8 +365,15 @@ class MetStep:
         # get energy of starting sequence
         # model 通常希望接收一个 batch，而不是单独一条 sequence。所以None 表示增加一个 dimension, 让 start 的 shape 从 (L,) 变成 (1, L)，这样就可以作为一个 batch 输入到 model 中。
         start_e = inp.energy                             ## Added by LW
-        # get energy of candidates
-        next_es = self.model(cands)
+        # Indentify non-null candidates before model predcition
+        non_null = torch.any(cands != start, dim=1)  
+        # get energy of non-null candidates
+        if torch.any(non_null):
+            pred_es = self.model(cands[non_null])
+            next_es = torch.full((cands.shape[0],), start_e, device=pred_es.device, dtype=pred_es.dtype)
+            next_es[non_null] = pred_es
+        else:
+            next_es = torch.full((cands.shape[0],), start_e, device=start.device)  ## Added by LW 
         # get metropolis crits
         deltas = next_es - start_e
         crits = _metropolis_crit(deltas, self.beta)
@@ -382,10 +389,7 @@ class MetStep:
             acceptances = acceptances * mask
 
         if self.avoid_null_step:
-            # num_changes is only positive when we actually move, if x>0, sign(x) = 1, if x=0, sign(x) = 0
-            mask = torch.sign(num_changes(torch.unsqueeze(start, 0), cands))
-            # boolean and
-            acceptances = acceptances * mask
+            acceptances = acceptances & non_null     ## Added by LW
 
         # see if any samples were accepted
         which_sample = torch.nonzero(acceptances, as_tuple=True)[0]
